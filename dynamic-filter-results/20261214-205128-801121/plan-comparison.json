@@ -1,0 +1,36 @@
+{
+  "on": {
+    "joins": [
+      "\u2514\u2500 RightJoin[criteria = (encounter_id_0 = encounter_id), distribution = PARTITIONED]"
+    ],
+    "sources": [
+      "ScanFilter[table = billing:finance.invoices_benchmark billing.finance.invoices_benchmark",
+      "TableScan[table = clinical:clinic.encounters_benchmark clinical.clinic.encounters_benchmark"
+    ],
+    "dynamic_filter_assignments": [
+      "\u2502   dynamicFilterAssignments = {encounter_id -> #df_391}"
+    ],
+    "dynamic_filter_details": [
+      "- df_391, [ SortedRangeSet[type=integer, ranges=200000, {[1], ..., [200000]}] ], collection time=224.45ms"
+    ],
+    "scan_details": [
+      "Input: 160000 rows (2.90MB), Filtered: 0.00%, Physical input time: 8.33ms, Splits: 1, Splits generation wait time: 212.36ms",
+      "Input: 200000 rows (1.91MB), Physical input time: 16.46ms, Splits: 1, Splits generation wait time: 0.01ms"
+    ]
+  },
+  "off": {
+    "joins": [
+      "\u2514\u2500 RightJoin[criteria = (encounter_id_0 = encounter_id), distribution = PARTITIONED]"
+    ],
+    "sources": [
+      "TableScan[table = billing:finance.invoices_benchmark billing.finance.invoices_benchmark",
+      "TableScan[table = clinical:clinic.encounters_benchmark clinical.clinic.encounters_benchmark"
+    ],
+    "dynamic_filter_assignments": [],
+    "dynamic_filter_details": [],
+    "scan_details": [
+      "Input: 160000 rows (2.90MB), Physical input time: 8.48ms, Splits: 1, Splits generation wait time: 0.01ms",
+      "Input: 200000 rows (1.91MB), Physical input time: 11.93ms, Splits: 1, Splits generation wait time: 0.01ms"
+    ]
+  }
+}

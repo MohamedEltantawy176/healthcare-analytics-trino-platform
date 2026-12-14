@@ -1,0 +1,62 @@
+[
+  {
+    "clinic_id": 1,
+    "total_encounters": 2002,
+    "completed_encounters": 1431,
+    "no_shows": 285,
+    "cancellations": 286,
+    "total_invoices": 1431,
+    "unbilled_encounters": 571,
+    "total_billed": "165230.00",
+    "paid_amount": "148845.00",
+    "no_show_rate_pct": "14.24"
+  },
+  {
+    "clinic_id": 2,
+    "total_encounters": 2002,
+    "completed_encounters": 1716,
+    "no_shows": 143,
+    "cancellations": 143,
+    "total_invoices": 1716,
+    "unbilled_encounters": 286,
+    "total_billed": "197746.00",
+    "paid_amount": "165085.00",
+    "no_show_rate_pct": "7.14"
+  },
+  {
+    "clinic_id": 3,
+    "total_encounters": 2002,
+    "completed_encounters": 1573,
+    "no_shows": 286,
+    "cancellations": 143,
+    "total_invoices": 1573,
+    "unbilled_encounters": 429,
+    "total_billed": "180658.00",
+    "paid_amount": "147981.00",
+    "no_show_rate_pct": "14.29"
+  },
+  {
+    "clinic_id": 4,
+    "total_encounters": 2000,
+    "completed_encounters": 1572,
+    "no_shows": 143,
+    "cancellations": 285,
+    "total_invoices": 1572,
+    "unbilled_encounters": 428,
+    "total_billed": "180995.00",
+    "paid_amount": "164161.00",
+    "no_show_rate_pct": "7.15"
+  },
+  {
+    "clinic_id": 5,
+    "total_encounters": 1995,
+    "completed_encounters": 1709,
+    "no_shows": 143,
+    "cancellations": 143,
+    "total_invoices": 1709,
+    "unbilled_encounters": 286,
+    "total_billed": "197436.00",
+    "paid_amount": "164236.00",
+    "no_show_rate_pct": "7.17"
+  }
+]

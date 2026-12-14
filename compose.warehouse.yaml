@@ -1,0 +1,32 @@
+services:
+  warehouse-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: healthcare_warehouse
+      POSTGRES_USER: warehouse_owner
+      POSTGRES_PASSWORD: local_warehouse
+    volumes:
+      - warehouse-data:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U warehouse_owner -d healthcare_warehouse']
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  warehouse-tools:
+    build: ./warehouse
+    working_dir: /workspace
+    volumes:
+      - ./warehouse:/workspace
+    environment:
+      TRINO_HOST: trino
+      WAREHOUSE_HOST: warehouse-db
+      WAREHOUSE_DB: healthcare_warehouse
+      WAREHOUSE_USER: warehouse_owner
+      WAREHOUSE_PASSWORD: local_warehouse
+      DBT_PROFILES_DIR: /workspace/dbt
+      DBT_SEND_ANONYMOUS_USAGE_STATS: 'false'
+    depends_on:
+      warehouse-db: {condition: service_healthy}
+      trino: {condition: service_healthy}
+volumes:
+  warehouse-data:

@@ -1,0 +1,19 @@
+version: 2
+sources:
+  - name: raw
+    schema: raw
+    tables:
+      - name: patients
+        columns:
+          - name: patient_id
+            data_tests: [unique, not_null]
+      - name: encounters
+        columns:
+          - name: encounter_id
+            data_tests: [unique, not_null]
+      - name: invoices
+        columns:
+          - name: invoice_id
+            data_tests: [unique, not_null]
+          - name: encounter_id
+            data_tests: [unique, not_null]

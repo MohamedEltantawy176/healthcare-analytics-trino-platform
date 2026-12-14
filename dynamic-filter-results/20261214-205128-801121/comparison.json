@@ -1,0 +1,11 @@
+{
+  "median_client_on_ms": 420.325,
+  "median_client_off_ms": 155.60000000000002,
+  "off_latency_reduction_percent": 62.98,
+  "median_paired_on_minus_off_ms": 270.565,
+  "off_faster_pairs": 10,
+  "pairs": 10,
+  "join_lines_match": true,
+  "kpis_identical": true,
+  "note": "Matching join lines do not prove identical plans; inspect full plans. EXPLAIN ANALYZE runs are separate from measured queries."
+}

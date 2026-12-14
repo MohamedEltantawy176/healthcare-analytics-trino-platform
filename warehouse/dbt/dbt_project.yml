@@ -1,0 +1,15 @@
+name: healthcare
+version: '1.0.0'
+config-version: 2
+profile: healthcare
+model-paths: ['models']
+test-paths: ['tests']
+macro-paths: ['macros']
+models:
+  healthcare:
+    staging:
+      +schema: staging
+      +materialized: view
+    marts:
+      +schema: marts
+      +materialized: table

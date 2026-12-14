@@ -1,0 +1,85 @@
+Trino version: 484
+Fragment 0 [SINGLE]
+    Output layout: [clinic_id, count, count_1, expr]
+    Output partitioning: SINGLE []
+    Output[columnNames = [clinic_id, total_encounters, total_invoices, total_billed]]
+    │   Layout: [clinic_id:integer, count:bigint, count_1:bigint, expr:decimal(38,2)]
+    │   Estimates: {rows: 5 (200B), cpu: 0, memory: 0B, network: 0B}
+    │   total_encounters := count
+    │   total_invoices := count_1
+    │   total_billed := expr
+    └─ RemoteMerge[sourceFragmentIds = [1]]
+           Layout: [clinic_id:integer, count:bigint, count_1:bigint, expr:decimal(38,2)]
+
+Fragment 1 [ROUND_ROBIN]
+    Output layout: [clinic_id, count, count_1, expr]
+    Output partitioning: SINGLE []
+    LocalMerge[orderBy = [clinic_id ASC NULLS LAST]]
+    │   Layout: [clinic_id:integer, count:bigint, count_1:bigint, expr:decimal(38,2)]
+    │   Estimates: {rows: 5 (200B), cpu: 0, memory: 0B, network: 0B}
+    └─ PartialSort[orderBy = [clinic_id ASC NULLS LAST]]
+       │   Layout: [clinic_id:integer, count:bigint, count_1:bigint, expr:decimal(38,2)]
+       │   Estimates: {rows: 5 (200B), cpu: ?, memory: ?, network: ?}
+       └─ RemoteSource[sourceFragmentIds = [2]]
+              Layout: [clinic_id:integer, count:bigint, count_1:bigint, expr:decimal(38,2)]
+
+Fragment 2 [HASH]
+    Output layout: [clinic_id, count, count_1, expr]
+    Output partitioning: ROUND_ROBIN []
+    Project[]
+    │   Layout: [clinic_id:integer, count:bigint, count_1:bigint, expr:decimal(38,2)]
+    │   Estimates: {rows: 5 (200B), cpu: 200, memory: 0B, network: 0B}
+    │   expr := COALESCE(sum, decimal(38,2) '0.00')
+    └─ Aggregate[type = FINAL, keys = [clinic_id]]
+       │   Layout: [clinic_id:integer, count:bigint, count_1:bigint, sum:decimal(38,2)]
+       │   Estimates: {rows: 5 (200B), cpu: 20.83M, memory: 200B, network: 0B}
+       │   count := count(count_2)
+       │   count_1 := count(count_3)
+       │   sum := sum(sum_4)
+       └─ LocalExchange[partitioning = HASH, arguments = [clinic_id::integer]]
+          │   Layout: [clinic_id:integer, count_2:bigint, count_3:bigint, sum_4:varbinary]
+          │   Estimates: {rows: 280000 (20.83MB), cpu: 20.83M, memory: 0B, network: 0B}
+          └─ RemoteSource[sourceFragmentIds = [3]]
+                 Layout: [clinic_id:integer, count_2:bigint, count_3:bigint, sum_4:varbinary]
+
+Fragment 3 [HASH]
+    Output layout: [clinic_id, count_2, count_3, sum_4]
+    Output partitioning: HASH [clinic_id]
+    Aggregate[type = PARTIAL, keys = [clinic_id]]
+    │   Layout: [clinic_id:integer, count_2:bigint, count_3:bigint, sum_4:varbinary]
+    │   Estimates: {rows: 280000 (20.83MB), cpu: ?, memory: ?, network: ?}
+    │   count_2 := count(*)
+    │   count_3 := count(invoice_id)
+    │   sum_4 := sum(amount_eur)
+    └─ LeftJoin[criteria = (encounter_id = encounter_id_0), distribution = PARTITIONED]
+       │   Layout: [clinic_id:integer, invoice_id:integer, amount_eur:decimal(10,2)]
+       │   Estimates: {rows: 280000 (5.07MB), cpu: 9.88M, memory: 2.90MB, network: 0B}
+       │   Distribution: PARTITIONED
+       ├─ RemoteSource[sourceFragmentIds = [4]]
+       │      Layout: [encounter_id:integer, clinic_id:integer]
+       └─ LocalExchange[partitioning = SINGLE]
+          │   Layout: [invoice_id:integer, encounter_id_0:integer, amount_eur:decimal(10,2)]
+          │   Estimates: {rows: 160000 (2.90MB), cpu: 0, memory: 0B, network: 0B}
+          └─ RemoteSource[sourceFragmentIds = [5]]
+                 Layout: [invoice_id:integer, encounter_id_0:integer, amount_eur:decimal(10,2)]
+
+Fragment 4 [SOURCE]
+    Output layout: [encounter_id, clinic_id]
+    Output partitioning: HASH [encounter_id]
+    TableScan[table = clinical:clinic.encounters_benchmark clinical.clinic.encounters_benchmark columns=[encounter_id:integer:int4, clinic_id:integer:int4]]
+        Layout: [encounter_id:integer, clinic_id:integer]
+        Estimates: {rows: 200000 (1.91MB), cpu: 1.91M, memory: 0B, network: 0B}
+        encounter_id := encounter_id:integer:int4
+        clinic_id := clinic_id:integer:int4
+
+Fragment 5 [SOURCE]
+    Output layout: [invoice_id, encounter_id_0, amount_eur]
+    Output partitioning: HASH [encounter_id_0]
+    TableScan[table = billing:finance.invoices_benchmark billing.finance.invoices_benchmark columns=[invoice_id:integer:int4, encounter_id:integer:int4, amount_eur:decimal(10,2):numeric]]
+        Layout: [invoice_id:integer, encounter_id_0:integer, amount_eur:decimal(10,2)]
+        Estimates: {rows: 160000 (2.90MB), cpu: 2.90M, memory: 0B, network: 0B}
+        invoice_id := invoice_id:integer:int4
+        encounter_id_0 := encounter_id:integer:int4
+        amount_eur := amount_eur:decimal(10,2):numeric
+
+

@@ -1,0 +1,28 @@
+{
+  "counts": {
+    "encounters": 200000,
+    "invoices": 160000
+  },
+  "workers": 2,
+  "original_workers": 2,
+  "repeats": 10,
+  "initial_nodes": [
+    [
+      "22e8a8930d4e",
+      true,
+      "active"
+    ],
+    [
+      "27a1313cb92b",
+      false,
+      "active"
+    ],
+    [
+      "e772a33ba124",
+      false,
+      "active"
+    ]
+  ],
+  "version": "484",
+  "join_distribution_type": "AUTOMATIC"
+}

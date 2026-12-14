@@ -1,0 +1,3 @@
+dynamic_filtering,runs,median_client_ms,median_wallTimeMillis,median_elapsedTimeMillis,median_cpuTimeMillis,median_queuedTimeMillis,median_processedRows,median_processedBytes,median_physicalInputBytes,median_internalNetworkInputBytes,median_peakMemoryBytes,median_nodes,median_totalSplits
+on,10,420.325,217.5,411.0,170.0,0.0,360000.0,4164350.0,0.0,4164350.0,10190728.0,2.0,169.0
+off,10,155.60000000000002,157.5,146.0,111.0,0.0,360000.0,4163492.0,0.0,4163492.0,1169288.0,2.0,169.0

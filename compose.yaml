@@ -1,0 +1,53 @@
+services:
+  clinical-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: clinical
+      POSTGRES_USER: owner
+      POSTGRES_PASSWORD: local_owner
+    volumes:
+      - ./db/clinical:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U owner -d clinical']
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  billing-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: billing
+      POSTGRES_USER: owner
+      POSTGRES_PASSWORD: local_owner
+    volumes:
+      - ./db/billing:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -U owner -d billing']
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  trino:
+    image: trinodb/trino:484
+    ports:
+      - '127.0.0.1:8080:8080'
+    volumes:
+      - ./trino/coordinator/config.properties:/etc/trino/config.properties:ro
+      - ./trino/catalog:/etc/trino/catalog:ro
+      - ./sql:/queries:ro
+    depends_on:
+      clinical-db: {condition: service_healthy}
+      billing-db: {condition: service_healthy}
+  trino-worker:
+    image: trinodb/trino:484
+    volumes:
+      - ./trino/worker/config.properties:/etc/trino/config.properties:ro
+      - ./trino/catalog:/etc/trino/catalog:ro
+    depends_on:
+      - trino
+  api:
+    build: ./api
+    ports:
+      - '127.0.0.1:8000:8000'
+    environment:
+      TRINO_HOST: trino
+    depends_on:
+      - trino

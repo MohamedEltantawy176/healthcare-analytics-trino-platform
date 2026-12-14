@@ -1,0 +1,64 @@
+version: 2
+models:
+  - name: dim_patient
+    columns:
+      - name: patient_id
+        data_tests: [unique, not_null]
+  - name: dim_clinic
+    columns:
+      - name: clinic_id
+        data_tests: [unique, not_null]
+  - name: dim_date
+    columns:
+      - name: date_key
+        data_tests: [unique, not_null]
+  - name: fact_encounters
+    columns:
+      - name: encounter_id
+        data_tests: [unique, not_null]
+      - name: patient_id
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('dim_patient')
+              field: patient_id
+      - name: clinic_id
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('dim_clinic')
+              field: clinic_id
+      - name: date_key
+        data_tests:
+          - not_null
+          - relationships:
+              to: ref('dim_date')
+              field: date_key
+      - name: status
+        data_tests:
+          - not_null
+          - accepted_values:
+              values: ['completed', 'no_show', 'cancelled']
+  - name: fact_invoices
+    columns:
+      - name: invoice_id
+        data_tests: [unique, not_null]
+      - name: encounter_id
+        data_tests:
+          - not_null
+          - unique
+          - relationships:
+              to: ref('fact_encounters')
+              field: encounter_id
+      - name: clinic_id
+        data_tests: [not_null]
+      - name: date_key
+        data_tests: [not_null]
+      - name: amount_eur
+        data_tests: [not_null]
+      - name: paid
+        data_tests: [not_null]
+  - name: mart_clinic_performance
+    columns:
+      - name: clinic_id
+        data_tests: [unique, not_null]

@@ -1,0 +1,29 @@
+name: Healthcare platform CI
+'on':
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      COMPOSE_PROJECT_NAME: healthcare-ci-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Static validation
+        run: bash ci/validate.sh
+      - name: End-to-end integration
+        run: bash ci/integration.sh
+      - name: Diagnostics on failure
+        if: failure()
+        run: |
+          bash security/compose.sh ps -a || true
+          bash security/compose.sh logs --no-color --tail=80 || true
+      - name: Clean up disposable CI environment
+        if: always()
+        run: bash security/compose.sh down --volumes --remove-orphans

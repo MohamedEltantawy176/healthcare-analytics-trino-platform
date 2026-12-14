@@ -1,0 +1,20 @@
+{
+  "dynamic_filtering": [
+    [
+      "enable_dynamic_filtering",
+      "false",
+      "true",
+      "boolean",
+      "Enable dynamic filtering"
+    ]
+  ],
+  "distribution": [
+    [
+      "join_distribution_type",
+      "AUTOMATIC",
+      "AUTOMATIC",
+      "varchar",
+      "Join distribution type. Possible values: [BROADCAST, PARTITIONED, AUTOMATIC]"
+    ]
+  ]
+}

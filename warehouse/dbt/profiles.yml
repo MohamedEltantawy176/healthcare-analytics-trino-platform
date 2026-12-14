@@ -1,0 +1,12 @@
+healthcare:
+  target: local
+  outputs:
+    local:
+      type: postgres
+      host: "{{ env_var('WAREHOUSE_HOST') }}"
+      port: 5432
+      user: "{{ env_var('WAREHOUSE_USER') }}"
+      password: "{{ env_var('WAREHOUSE_PASSWORD') }}"
+      dbname: "{{ env_var('WAREHOUSE_DB') }}"
+      schema: analytics
+      threads: 2

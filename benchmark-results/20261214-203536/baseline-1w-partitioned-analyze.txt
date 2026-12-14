@@ -1,0 +1,125 @@
+Trino version: 484
+Queued: 188.79us, Analysis: 28.41ms, Planning: 26.73ms, Execution: 204.54ms, Finishing: 0.00ns
+Fragment 1 [SINGLE]
+    CPU: 636.87us, Scheduled: 644.38us, Blocked 48.52ms (Input: 48.52ms, Output: 0.00ns), Input: 5 rows (200B); per task: avg.: 5.00 std.dev.: 0.00, Output: 5 rows (200B)
+    Peak Memory: 552B, Tasks count: 1; per task: max: 552B
+    Output layout: [clinic_id, count, count_1, expr]
+    Output partitioning: SINGLE []
+    RemoteMerge[sourceFragmentIds = [2]]
+        Layout: [clinic_id:integer, count:bigint, count_1:bigint, expr:decimal(38,2)]
+        CPU: 0.00ns (0.00%), Scheduled: 0.00ns (0.00%), Blocked: 49.00ms (1.92%), Output: 5 rows (200B)
+        Input avg.: 5.00 rows, Input std.dev.: 0.00%
+
+Fragment 2 [ROUND_ROBIN]
+    CPU: 4.45ms, Scheduled: 10.93ms, Blocked 649.66ms (Input: 611.07ms, Output: 0.00ns), Input: 5 rows (200B); per task: avg.: 5.00 std.dev.: 0.00, Output: 5 rows (200B)
+    Peak Memory: 0B, Tasks count: 1; per task: max: 0B
+    Output layout: [clinic_id, count, count_1, expr]
+    Output partitioning: SINGLE []
+    LocalMerge[orderBy = [clinic_id ASC NULLS LAST]]
+    │   Layout: [clinic_id:integer, count:bigint, count_1:bigint, expr:decimal(38,2)]
+    │   Estimates: {rows: 5 (200B), cpu: 0, memory: 0B, network: 0B}
+    │   CPU: 0.00ns (0.00%), Scheduled: 1.00ms (2.70%), Blocked: 39.00ms (1.53%), Output: 5 rows (200B)
+    │   Input avg.: 0.31 rows, Input std.dev.: 218.17%
+    └─ PartialSort[orderBy = [clinic_id ASC NULLS LAST]]
+       │   Layout: [clinic_id:integer, count:bigint, count_1:bigint, expr:decimal(38,2)]
+       │   Estimates: {rows: 5 (200B), cpu: ?, memory: ?, network: ?}
+       │   CPU: 2.00ms (8.33%), Scheduled: 3.00ms (8.11%), Blocked: 0.00ns (0.00%), Output: 5 rows (200B)
+       │   Input avg.: 0.31 rows, Input std.dev.: 218.17%
+       └─ RemoteSource[sourceFragmentIds = [3]]
+              Layout: [clinic_id:integer, count:bigint, count_1:bigint, expr:decimal(38,2)]
+              CPU: 0.00ns (0.00%), Scheduled: 0.00ns (0.00%), Blocked: 611.00ms (23.99%), Output: 5 rows (200B)
+              Input avg.: 0.31 rows, Input std.dev.: 218.17%
+
+Fragment 3 [HASH]
+    CPU: 6.61ms, Scheduled: 9.84ms, Blocked 1.04s (Input: 514.91ms, Output: 0.00ns), Input: 5 rows (180B); per task: avg.: 5.00 std.dev.: 0.00, Output: 5 rows (200B)
+    Peak Memory: 864B, Tasks count: 1; per task: max: 864B
+    Output layout: [clinic_id, count, count_1, expr]
+    Output partitioning: ROUND_ROBIN []
+    Project[]
+    │   Layout: [clinic_id:integer, count:bigint, count_1:bigint, expr:decimal(38,2)]
+    │   Estimates: {rows: 5 (200B), cpu: 200, memory: 0B, network: 0B}
+    │   CPU: 2.00ms (8.33%), Scheduled: 2.00ms (5.41%), Blocked: 0.00ns (0.00%), Output: 5 rows (200B)
+    │   Input avg.: 0.31 rows, Input std.dev.: 186.55%
+    │   expr := COALESCE(sum, decimal(38,2) '0.00')
+    └─ Aggregate[type = FINAL, keys = [clinic_id]]
+       │   Layout: [clinic_id:integer, count:bigint, count_1:bigint, sum:decimal(38,2)]
+       │   Estimates: {rows: 5 (200B), cpu: 1.04M, memory: 200B, network: 0B}
+       │   CPU: 2.00ms (8.33%), Scheduled: 5.00ms (13.51%), Blocked: 0.00ns (0.00%), Output: 5 rows (200B)
+       │   Input avg.: 0.31 rows, Input std.dev.: 186.55%
+       │   count := count(count_2)
+       │   count_1 := count(count_3)
+       │   sum := sum(sum_4)
+       └─ LocalExchange[partitioning = HASH, arguments = [clinic_id::integer]]
+          │   Layout: [clinic_id:integer, count_2:bigint, count_3:bigint, sum_4:varbinary]
+          │   Estimates: {rows: 14000 (1.04MB), cpu: 1.04M, memory: 0B, network: 0B}
+          │   CPU: 0.00ns (0.00%), Scheduled: 1.00ms (2.70%), Blocked: 525.00ms (20.61%), Output: 5 rows (180B)
+          │   Input avg.: 0.31 rows, Input std.dev.: 387.30%
+          └─ RemoteSource[sourceFragmentIds = [4]]
+                 Layout: [clinic_id:integer, count_2:bigint, count_3:bigint, sum_4:varbinary]
+                 CPU: 0.00ns (0.00%), Scheduled: 0.00ns (0.00%), Blocked: 515.00ms (20.22%), Output: 5 rows (180B)
+                 Input avg.: 0.31 rows, Input std.dev.: 387.30%
+
+Fragment 4 [HASH]
+    CPU: 8.34ms, Scheduled: 8.69ms, Blocked 798.67ms (Input: 764.62ms, Output: 0.00ns), Input: 18000 rows (246.09kB); per task: avg.: 18000.00 std.dev.: 0.00, Output: 5 rows (180B)
+    Peak Memory: 11.50kB, Tasks count: 1; per task: max: 11.50kB
+    Output layout: [clinic_id, count_2, count_3, sum_4]
+    Output partitioning: HASH [clinic_id]
+    Aggregate[type = PARTIAL, keys = [clinic_id]]
+    │   Layout: [clinic_id:integer, count_2:bigint, count_3:bigint, sum_4:varbinary]
+    │   Estimates: {rows: 14000 (1.04MB), cpu: ?, memory: ?, network: ?}
+    │   CPU: 3.00ms (12.50%), Scheduled: 3.00ms (8.11%), Blocked: 0.00ns (0.00%), Output: 5 rows (180B)
+    │   Input avg.: 625.00 rows, Input std.dev.: 387.30%
+    │   count_2 := count(*)
+    │   count_3 := count(invoice_id)
+    │   sum_4 := sum(amount_eur)
+    └─ LeftJoin[criteria = (encounter_id = encounter_id_0), distribution = PARTITIONED]
+       │   Layout: [clinic_id:integer, invoice_id:integer, amount_eur:decimal(10,2)]
+       │   Estimates: {rows: 14000 (259.77kB), cpu: 505.86k, memory: 148.44kB, network: 0B}
+       │   CPU: 3.00ms (12.50%), Scheduled: 3.00ms (8.11%), Blocked: 7.00ms (0.27%), Output: 10000 rows (185.55kB)
+       │   Left (probe) Input avg.: 625.00 rows, Input std.dev.: 387.30%
+       │   Right (build) Input avg.: 8000.00 rows, Input std.dev.: 0.00%
+       │   Distribution: PARTITIONED
+       ├─ RemoteSource[sourceFragmentIds = [5]]
+       │      Layout: [encounter_id:integer, clinic_id:integer]
+       │      CPU: 0.00ns (0.00%), Scheduled: 0.00ns (0.00%), Blocked: 461.00ms (18.10%), Output: 10000 rows (97.66kB)
+       │      Input avg.: 625.00 rows, Input std.dev.: 387.30%
+       └─ LocalExchange[partitioning = SINGLE]
+          │   Layout: [invoice_id:integer, encounter_id_0:integer, amount_eur:decimal(10,2)]
+          │   Estimates: {rows: 8000 (148.44kB), cpu: 0, memory: 0B, network: 0B}
+          │   CPU: 0.00ns (0.00%), Scheduled: 0.00ns (0.00%), Blocked: 27.00ms (1.06%), Output: 8000 rows (148.44kB)
+          │   Input avg.: 500.00 rows, Input std.dev.: 387.30%
+          └─ RemoteSource[sourceFragmentIds = [6]]
+                 Layout: [invoice_id:integer, encounter_id_0:integer, amount_eur:decimal(10,2)]
+                 CPU: 0.00ns (0.00%), Scheduled: 0.00ns (0.00%), Blocked: 304.00ms (11.94%), Output: 8000 rows (148.44kB)
+                 Input avg.: 500.00 rows, Input std.dev.: 387.30%
+
+Fragment 5 [SOURCE]
+    CPU: 6.51ms, Scheduled: 12.58ms, Blocked 4.58ms (Input: 4.53ms, Output: 0.00ns), Input: 10000 rows (97.66kB); per task: avg.: 10000.00 std.dev.: 0.00, Output: 10000 rows (97.66kB)
+    Peak Memory: 117.25kB, Tasks count: 1; per task: max: 117.25kB
+    Output layout: [encounter_id, clinic_id]
+    Output partitioning: HASH [encounter_id]
+    TableScan[table = clinical:clinic.encounters clinical.clinic.encounters columns=[encounter_id:integer:int4, clinic_id:integer:int4]]
+        Layout: [encounter_id:integer, clinic_id:integer]
+        Estimates: {rows: 10000 (97.66kB), cpu: 97.66k, memory: 0B, network: 0B}
+        CPU: 6.00ms (25.00%), Scheduled: 11.00ms (29.73%), Blocked: 5.00ms (0.20%), Output: 10000 rows (97.66kB)
+        Input avg.: 10000.00 rows, Input std.dev.: 0.00%
+        encounter_id := encounter_id:integer:int4
+        clinic_id := clinic_id:integer:int4
+        Input: 10000 rows (97.66kB), Physical input time: 3.53ms, Splits: 1, Splits generation wait time: 0.01ms
+
+Fragment 6 [SOURCE]
+    CPU: 6.74ms, Scheduled: 8.80ms, Blocked 3.74ms (Input: 3.74ms, Output: 0.00ns), Input: 8000 rows (148.44kB); per task: avg.: 8000.00 std.dev.: 0.00, Output: 8000 rows (148.44kB)
+    Peak Memory: 178.19kB, Tasks count: 1; per task: max: 178.19kB
+    Output layout: [invoice_id, encounter_id_0, amount_eur]
+    Output partitioning: HASH [encounter_id_0]
+    TableScan[table = billing:finance.invoices billing.finance.invoices columns=[invoice_id:integer:int4, encounter_id:integer:int4, amount_eur:decimal(10,2):numeric]]
+        Layout: [invoice_id:integer, encounter_id_0:integer, amount_eur:decimal(10,2)]
+        Estimates: {rows: 8000 (148.44kB), cpu: 148.44k, memory: 0B, network: 0B}
+        CPU: 6.00ms (25.00%), Scheduled: 8.00ms (21.62%), Blocked: 4.00ms (0.16%), Output: 8000 rows (148.44kB)
+        Input avg.: 8000.00 rows, Input std.dev.: 0.00%
+        invoice_id := invoice_id:integer:int4
+        encounter_id_0 := encounter_id:integer:int4
+        amount_eur := amount_eur:decimal(10,2):numeric
+        Input: 8000 rows (148.44kB), Physical input time: 3.53ms, Splits: 1, Splits generation wait time: 0.01ms
+
+

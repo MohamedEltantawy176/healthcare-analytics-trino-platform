@@ -1,0 +1,18 @@
+groups:
+  - name: healthcare-local
+    rules:
+      - alert: CriticalTargetDown
+        expr: up{job=~"analytics-api|trino-coordinator"} == 0
+        for: 20s
+        labels: {severity: critical}
+        annotations: {summary: 'A critical service cannot be scraped'}
+      - alert: TrinoWorkersBelowTwo
+        expr: (sum(up{job="trino-workers"}) or vector(0)) < 2
+        for: 30s
+        labels: {severity: warning}
+        annotations: {summary: 'Fewer than two worker metrics endpoints reachable (local two-worker target)'}
+      - alert: AnalyticsServerErrors
+        expr: sum(increase(healthcare_http_requests_total{route=~"/api/.*",status=~"5.."}[2m])) > 2
+        for: 10s
+        labels: {severity: warning}
+        annotations: {summary: 'Analytics API returned multiple server errors'}
