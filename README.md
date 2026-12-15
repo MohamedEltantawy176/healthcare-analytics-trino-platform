@@ -1,163 +1,170 @@
 # Healthcare Analytics & Federated Data Platform
 
-Local portfolio prototype: query synthetic clinical and billing datasets stored in separate PostgreSQL instances through a Trino coordinator and worker. FastAPI exposes aggregated metrics only.
+[![Healthcare platform CI](https://github.com/MohamedEltantawy176/healthcare-analytics-trino-platform/actions/workflows/integration.yml/badge.svg)](https://github.com/MohamedEltantawy176/healthcare-analytics-trino-platform/actions/workflows/integration.yml)
+[![Azure Terraform validation](https://github.com/MohamedEltantawy176/healthcare-analytics-trino-platform/actions/workflows/terraform.yml/badge.svg)](https://github.com/MohamedEltantawy176/healthcare-analytics-trino-platform/actions/workflows/terraform.yml)
 
-## Start
+An end-to-end **portfolio prototype** for analytical data integration in healthcare. It combines distributed SQL federation, a dimensional warehouse, incremental ELT, secure REST serving, observability and a local AI assistant. All records are synthetic; this is not clinical software or a production deployment.
 
-Requires Docker with Compose v2 and adequate memory (8 GB available to Docker recommended). Ports 8080 and 8000 must be free.
+## At a glance
 
-```bash
-docker compose up -d --build
-docker compose ps
-docker compose exec trino trino
+| Area | Demonstrated result |
+|---|---|
+| Distributed SQL | Trino 484, independent PostgreSQL sources, coordinator and two local workers |
+| Performance | Controlled dynamic-filter experiment: **63.0% lower median client latency** and **88.5% lower median peak memory** for one non-selective workload |
+| Warehouse | 3 staging views, 7 dimensional/mart tables; **38 passing dbt data tests** |
+| Incremental ELT | Watermarks, overlapping extraction windows, batch upserts, rollback and replay tests |
+| Serving | **9.13 ms vs 209.29 ms** median HTTP latency for materialized vs federated KPIs (10 requests per source) |
+| Operations | Prometheus scraping four targets; Grafana latency, throughput and error panels |
+| Security | Local HTTPS, viewer/analyst RBAC, read-only warehouse account, audit logging |
+| CI & cloud | GitHub Actions integration and Terraform validation passed; Azure deployment optional and unexecuted |
+| AI | Local Qwen 2.5 3B via Ollama; lexical RAG, hybrid routing, bounded read-only tools |
+| Resilience | Worker-failure experiment implemented; final experiment result not yet documented |
+
+## Architecture
+
+```mermaid
+flowchart TD
+  C[(Clinical PostgreSQL)] --> T[Trino coordinator + workers]
+  B[(Billing PostgreSQL)] --> T
+  T --> L[Python incremental loader]
+  L --> R[(Warehouse raw + ETL state)]
+  R --> D[dbt staging / facts / dimensions / marts]
+  D --> W[(Materialized marts)]
+  T --> A[FastAPI analytics]
+  W --> A
+  G[NGINX HTTPS gateway] --> A
+  U[BI dashboard / viewer / analyst] --> G
+  I[Local Python AI assistant] --> G
+  K[Markdown knowledge base] --> I
+  I --> O[Ollama local LLM]
+  T -. metrics .-> P[Prometheus]
+  A -. metrics .-> P
+  P --> F[Grafana]
 ```
 
-In the Trino CLI:
+The local system uses Docker Compose. Optional Azure infrastructure is defined separately in [infra/azure](infra/azure): a single Linux VM, VNet/subnet, restricted SSH, Key Vault and managed identity. This is a validated IaC design, not an Azure deployment or HA cluster.
 
-```sql
-SHOW CATALOGS;
-SHOW SCHEMAS FROM clinical;
-SHOW TABLES FROM clinical.clinic;
-SELECT * FROM system.runtime.nodes;
-SELECT count(*) FROM clinical.clinic.encounters;
-```
+## Design decisions
 
-Exit with `quit;`. From the host terminal:
+- **Federation vs materialization:** Trino queries independent operational sources without first replicating them. Python loads selected records into PostgreSQL; dbt materializes recurring KPIs to avoid repeatedly executing cross-source joins. Warehouse freshness depends on successful ingestion and transformation.
+- **Dimensional modeling:** `fact_encounters` has one row per encounter and `fact_invoices` one per invoice. The current source enforces at most one invoice per encounter. Shared patient, clinic and date dimensions and separate aggregations keep fact grains explicit.
+- **Incremental reliability:** Source triggers maintain `updated_at`. The loader uses timestamp watermarks, a five-minute default overlap and primary-key upserts. Raw changes and checkpoints commit atomically in the target database. Replaying a window does not duplicate records. Physical deletes and arbitrarily late commits are not guaranteed to be captured. dbt rebuild is a separate step, not an atomic publication with raw ingestion.
+- **Security boundary:** The secure overlay removes direct host access to Trino and the analytics API; the local gateway terminates TLS. Viewer accesses materialized KPIs; analyst can also request fixed live Trino KPIs. Neither can submit arbitrary SQL via the API. Internal traffic is not fully encrypted; Trino itself has no independent authentication in this prototype.
+- **AI boundary:** The local assistant retrieves up to three Markdown documents using lexical overlap. Clear English requests use deterministic routing; ambiguous requests use schema-constrained model classification. Python validates the allowlist, executes at most one fixed read-only tool and calculates aggregates using Decimal. Actual API evidence is shown separately from generated text. No raw patient records, arbitrary SQL or credentials are provided to the model.
+
+## Reproducible performance experiments
+
+All measurements use synthetic data and a local Docker cluster on shared hardware. They are workload-specific, not claims about production scalability or engine superiority.
+
+### Distributed join strategies
+
+200,000 encounters + 160,000 invoices in the larger benchmark dataset. There were 36 measured runs across both dataset sizes, three strategies and two worker counts (three repetitions per configuration). Larger dataset median client latency:
+
+| Strategy | 1 worker | 2 workers |
+|---|---:|---:|
+| Automatic | 186.76 ms | 447.08 ms |
+| Broadcast | 187.04 ms | 175.39 ms |
+| Partitioned | 160.44 ms | 159.19 ms |
+
+The two-worker partitioned strategy reduced median latency by about 64.4% compared with automatic optimization in this experiment. Different join orientation, build-side selection and dynamic filtering complicate direct attribution. Adding workers did not automatically improve this small workload.
+
+### Controlled dynamic filtering
+
+Same SQL, same larger dataset, two workers, automatic join distribution; ten paired measurements with alternating execution order. Both plans had the same partitioned right-join orientation. All measured KPIs matched.
+
+| Median metric | Enabled | Disabled |
+|---|---:|---:|
+| Client latency | 420.33 ms | 155.60 ms |
+| Server elapsed | 411 ms | 146 ms |
+| CPU time | 170 ms | 111 ms |
+| Peak memory (decimal MB) | 10.19 MB | 1.17 MB |
+| Processed rows | 360,000 | 360,000 |
+
+Disabled was faster in all ten pairs. The analyzed plan collected 200,000 filter ranges; the observed scan reported no filtered rows. The filter overhead was not offset by a useful reduction in this non-selective workload. This does **not** justify globally disabling dynamic filtering. EXPLAIN ANALYZE runs are separate from latency samples.
+
+### Serving-layer comparison
+
+| Source | Runs | Median DB round-trip | Median HTTP latency |
+|---|---:|---:|---:|
+| Materialized warehouse | 10 | 4.739 ms | 9.127 ms |
+| Live Trino federation | 10 | 205.188 ms | 209.291 ms |
+
+HTTP latency decreased by 95.64% (22.93× speedup) for precomputed KPIs. Round-trip includes connection overhead; the comparison is not equivalent to benchmarking the engines on identical execution work.
+
+Evidence and reproduction scripts:
+- [Join benchmark data](benchmark-results/20261214-203536/summary.csv) · [Script](trino_benchmark.py)
+- [Dynamic filtering comparison](dynamic-filter-results/20261214-205128-801121/comparison.json) · [Script](trino_dynamic_filter_benchmark.py)
+- [Serving benchmark data](serving-results/20261214-213457-134754/summary.csv) · [Script](analytics-api/benchmark_serving.py)
+
+## Data quality and operational evidence
+
+The local incremental demo inserted a synthetic patient, encounter and invoice; an injected failure after loading encounters preserved target rows and watermarks. The next run applied three changes; replay scanned three rows but applied zero changes. The subsequent dbt build returned `PASS=48 WARN=0 ERROR=0 SKIP=0` (10 models + 38 tests, 0.87 s locally).
+
+The refreshed warehouse contained 1,001 patients, 10,001 encounters, 8,001 invoices and five clinics. No-show rate is based on all encounters, including cancellations in the denominator. Paid/billed amounts are not recognized revenue; unbilled encounters are not automatically lost revenue.
+
+### Observability
+
+![Grafana monitoring: reachable workers, throughput, latency, errors](docs/images/grafana-observability.png)
+
+Actual local screenshot: two reachable worker endpoints, zero observed HTTP 5xx rate in the displayed interval, and lower p95 latency for materialized KPI requests. Scrape success is not a full readiness check; percentiles are histogram estimates.
+
+### AI example
+
+A local end-to-end run selected `clinic_kpis`, authenticated as viewer, retrieved aggregate data over HTTPS and returned: **Clinic 3, 14.29% no-show rate** (286 of 2,002 encounters). The Python evidence also reported 10,001 encounters and €922,065 billed across five synthetic clinics. A separate documentation question successfully retrieved the knowledge base and generated an explanation, with some imprecise wording about federation. Generated answers require verification.
+
+## Run locally
+
+Requires Docker Compose v2 with support for `!reset`, Python 3, OpenSSL and sufficient Docker memory (8 GB or more recommended). Start from a fresh clone using synthetic data only. Do not rerun the full raw loader on an active incremental warehouse without planning its state.
 
 ```bash
-docker compose exec -T trino trino --file /queries/01_kpis.sql
-docker compose exec -T trino trino --file /queries/02_quality.sql
-docker compose exec -T trino trino --file /queries/03_performance.sql
+git clone https://github.com/MohamedEltantawy176/healthcare-analytics-trino-platform.git
+cd healthcare-analytics-trino-platform
+docker compose up -d --build clinical-db billing-db trino trino-worker api
 bash scripts/smoke.sh
+
+docker compose -f compose.yaml -f compose.warehouse.yaml up -d --wait warehouse-db
+docker compose -f compose.yaml -f compose.warehouse.yaml build warehouse-tools
+docker compose -f compose.yaml -f compose.warehouse.yaml run --rm warehouse-tools python load_raw.py
+bash warehouse/incremental/migrate.sh
+docker compose -f compose.yaml -f compose.warehouse.yaml run --rm warehouse-tools python load_incremental.py
+docker compose -f compose.yaml -f compose.warehouse.yaml run --rm warehouse-tools dbt build --project-dir dbt
+bash warehouse/serving/grant.sh
+python3 security/setup.py
+bash security/start.sh
+python3 security/test_access.py
 ```
 
-Web UI: http://localhost:8080. API docs: http://localhost:8000/docs. Endpoint: http://localhost:8000/kpis.
+Save the generated demo passwords privately. `setup.py` is for fresh credentials only. Trust the generated development CA explicitly for HTTPS; do not disable certificate verification.
 
-## Model and expected checks
+| Interface | Local address after secure startup |
+|---|---|
+| BI dashboard | https://localhost:8443 |
+| Swagger | https://localhost:8443/docs |
+| Grafana | http://localhost:3000 |
+| Prometheus | http://localhost:9090 |
 
-1,000 synthetic patients, 10,000 encounters, 8,000 invoices; five clinics. No names or real medical records. Encounter grain is one row per encounter; billing has at most one invoice per encounter. Cross-source integrity is verified by SQL, not foreign keys. A left join keeps cancelled and missed encounters in the denominator. Paid amounts are a subset of billed amounts; they are not recognized revenue.
+`curl --cacert security/runtime/ca.crt https://localhost:8443/health` checks the TLS gateway. For incremental demo, serving benchmark, security, cloud and AI commands, see their component guides below. The serving benchmark predates the secure overlay and measures the original local HTTP API, not authenticated TLS latency.
 
-## Study tasks
+## Repository guide
 
-- Capture the node list, KPI query, quality checks, and EXPLAIN / EXPLAIN ANALYZE outputs.
-- Explain catalogs, schemas, connector pushdown, stages, tasks, splits, and coordinator/worker responsibilities.
-- Compare plans with and without a selective date predicate. Repeat measurements and record observed data rather than inventing performance improvements.
-- Investigate worker loss; this prototype does not implement HA or fault-tolerant execution.
-- Optional: add a dashboard or a RAG assistant over synthetic operational documentation; do not expose clinical records to the model.
+| Directory | Responsibility |
+|---|---|
+| [trino](trino), [db](db), [sql](sql) | Coordinator, workers, catalogs, synthetic sources and SQL |
+| [warehouse](warehouse) | Raw loader, dbt models/tests, incremental state and migrations |
+| [analytics-api](analytics-api) | FastAPI, materialized and live queries, BI UI |
+| [observability](observability) | Prometheus, alerts, Grafana provisioning |
+| [security](security) | Credentials, TLS, RBAC and access tests |
+| [ci](ci), [.github/workflows](.github/workflows) | Isolated end-to-end CI and Terraform workflow |
+| [infra/azure](infra/azure) | Optional Azure IaC and deployment guide |
+| [resilience](resilience) | Controlled local worker failure/recovery lab |
+| [ai-assistant](ai-assistant) | Local RAG, single-tool agent and unit tests |
+| [Technical notes](docs/technical-notes.md) | Trade-offs, verification scope, reproduction |
 
-## Limitations
+## Verification and limitations
 
-Local demonstration only: hardcoded demo database passwords, no TLS/authentication on Trino or API, no HA, no real data, no production deployment. Published ports are bound to loopback; database ports are not published. Do not deploy publicly. SQL users have read-only table access. Docker runtime and GitHub Actions must be verified by running the smoke checks. API dependency ranges should be locked after a successful local run.
+- End-to-end GitHub Actions CI and separate Azure Terraform validation have completed successfully on commit `3131454`. [Application run](https://github.com/MohamedEltantawy176/healthcare-analytics-trino-platform/actions/runs/49472164404) · [Terraform run](https://github.com/MohamedEltantawy176/healthcare-analytics-trino-platform/actions/runs/49472164482). See the live badges for current status. The application workflow predates the AI and resilience additions and does not establish their correctness.
+- Terraform configuration validated locally and in CI, without creating Azure resources. Actual Azure plan/apply, quotas, cloud permissions and deployment behavior are not verified.
+- The worker failure lab is implemented, but no final failure/recovery measurement is reported. One coordinator, one Docker host and standalone databases remain single points of failure. No transparent query recovery, SLA or production HA claim.
+- Synthetic data only. Local demo database credentials, gateway-only TLS, timestamp polling, incomplete deletion handling, no production backup/restore or full GDPR compliance assessment. The LLM can misclassify requests and hallucinate; the fixed tool boundary limits available actions, not all model errors.
 
-## Clean up
-
-`docker compose down -v` removes containers and project volumes; use this to regenerate demo data.
-
-## Performance Engineering & Benchmarking
-
-The platform was benchmarked using Trino 484 with
-independent clinical and billing PostgreSQL databases.
-
-### Benchmark Environment
-
-- 200,000 clinical encounters
-- 160,000 billing records
-- One coordinator and up to two workers
-- 36 measured query executions
-- Automated KPI consistency validation
-- Automatic, broadcast and partitioned joins
-
-### Results
-
-| Strategy    | Workers | Median Client Latency |
-| ----------- | ------: | --------------------: |
-| Automatic   |       1 |             186.76 ms |
-| Broadcast   |       1 |             187.04 ms |
-| Partitioned |       1 |             160.44 ms |
-| Automatic   |       2 |             447.08 ms |
-| Broadcast   |       2 |             175.39 ms |
-| Partitioned |       2 |             159.19 ms |
-
-### Key Findings
-
-- Partitioned joins reduced median client latency
-  by 64.4% compared with automatic optimization
-  in the two-worker experiment.
-
-- Execution plan analysis revealed differences in
-  join orientation, build-side selection and
-  dynamic filtering.
-
-- Dynamic filtering collected 200,000 ranges
-  without eliminating any billing records.
-
-- Broadcast joins showed lower CPU consumption,
-  peak memory and internal exchange volume in
-  this workload.
-
-- All join strategies returned identical KPIs.
-
-### Limitations
-
-The benchmark was executed locally using synthetic
-data and shared physical hardware.
-
-Three measured runs per configuration provide
-initial performance observations rather than
-production-grade scalability conclusions.
-
-### Controlled Dynamic Filtering Experiment
-
-A controlled experiment was conducted to isolate
-the impact of dynamic filtering on federated
-query performance in Trino 484.
-
-#### Experimental Setup
-
-- 200,000 clinical encounters
-- 160,000 billing records
-- One coordinator and two active workers
-- 20 measured query executions
-- 10 repetitions per configuration
-- Alternating execution order
-- Identical SQL workload
-- Automatic join distribution
-
-Both configurations selected the same partitioned
-right join with the same build-side orientation.
-
-#### Results
-
-| Metric                |   Enabled |  Disabled |
-| --------------------- | --------: | --------: |
-| Median client latency | 420.33 ms | 155.60 ms |
-| Median elapsed time   |    411 ms |    146 ms |
-| Median CPU time       |    170 ms |    111 ms |
-| Median peak memory    |  10.19 MB |   1.17 MB |
-| Processed rows        |   360,000 |   360,000 |
-
-#### Key Findings
-
-- 62.98% reduction in median client latency.
-- 88.53% reduction in median peak memory.
-- 34.71% reduction in median CPU time.
-- Disabling dynamic filtering was faster in
-  all 10 paired experiments.
-- All configurations returned identical KPIs.
-
-Execution plan analysis revealed that dynamic
-filtering collected 200,000 ranges without
-eliminating any billing records.
-
-The findings demonstrate the importance of
-workload-specific query optimization,
-filter selectivity and execution plan analysis.
-
-#### Limitations
-
-The experiment uses synthetic data and a local
-Docker-based cluster on shared physical hardware.
-
-The results are workload-specific and do not
-justify globally disabling dynamic filtering
-in production environments.
+**Author:** Mohamed Eltantawy — portfolio / learning project. All benchmarks and test results are specific to the documented environment.

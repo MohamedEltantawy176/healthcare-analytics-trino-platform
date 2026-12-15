@@ -1,0 +1,28 @@
+{
+  "started_utc": "20261215-053802-568933",
+  "fanout": 2000,
+  "events": [
+    {
+      "event": "experiment_interrupted",
+      "utc": "2026-12-15T05:38:03.343438+00:00",
+      "reason": "Expected retry_policy NONE for baseline crash experiment."
+    }
+  ],
+  "result": "INCOMPLETE",
+  "initial_workers": [
+    [
+      "27a1313cb92b",
+      "http://172.21.0.6:8080",
+      false,
+      "active"
+    ],
+    [
+      "e772a33ba124",
+      "http://172.21.0.5:8080",
+      false,
+      "active"
+    ]
+  ],
+  "retry_policy": [],
+  "error": "Expected retry_policy NONE for baseline crash experiment."
+}
